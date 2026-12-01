@@ -36,7 +36,14 @@ public class LanguageSupportIT extends AbstractControllerIntegrationTest {
     private ChoiceAuthorityServiceImpl choiceAuthorityServiceImpl;
 
     @Test
+    public void checkConfiguredLanguagesAnonymousTest() throws Exception {
+        getClient().perform(get("/api"))
+                   .andExpect(header().stringValues("Content-Language", "en,sv"));
+    }
+
+    @Test
     public void checkDefaultLanguageAnonymousTest() throws Exception {
+        configurationService.setProperty("webui.supported.locales", null);
         getClient().perform(get("/api"))
                    .andExpect(header().stringValues("Content-Language","en"));
     }
