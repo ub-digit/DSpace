@@ -145,16 +145,19 @@ public class MetadatafieldRestRepositoryIT extends AbstractControllerIntegration
             .createMetadataField(context, schema, "AnElement", "AQualifier", "AScopeNote").build();
         context.restoreAuthSystemState();
 
+        MetadataSchema dc = metadataSchemaService.find(context, "dc");
+        int dcFieldCount = metadataFieldService.findAllInSchema(context, dc).size();
         getClient().perform(get("/api/core/metadatafields/search/bySchema")
             .param("schema", "dc")
-            .param("size", String.valueOf(100)))
+            .param("size", String.valueOf(dcFieldCount)))
                    .andExpect(status().isOk())
                    .andExpect(content().contentType(contentType))
                    .andExpect(jsonPath("$._embedded.metadatafields", Matchers.hasItems(
                        MetadataFieldMatcher.matchMetadataFieldByKeys("dc", "title", null),
                        MetadataFieldMatcher.matchMetadataFieldByKeys("dc", "date", "issued"))
                                       ))
-                   .andExpect(jsonPath("$.page.size", is(100)));
+                   .andExpect(jsonPath("$.page.size", is(dcFieldCount)))
+                   .andExpect(jsonPath("$.page.totalElements", is(dcFieldCount)));
 
         getClient().perform(get("/api/core/metadatafields/search/bySchema")
             .param("schema", schema.getName()))

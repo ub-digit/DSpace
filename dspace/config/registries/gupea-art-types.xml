@@ -1,0 +1,37 @@
+<dspace-dc-types>
+    <!-- Import after the installation-specific art schema has been registered. -->
+    <dc-type>
+        <schema>art</schema>
+        <element>description</element>
+        <qualifier>project</qualifier>
+    </dc-type>
+    <dc-type>
+        <schema>art</schema>
+        <element>description</element>
+        <qualifier>summary</qualifier>
+    </dc-type>
+    <dc-type>
+        <schema>art</schema>
+        <element>description</element>
+        <qualifier>supportedBy</qualifier>
+    </dc-type>
+    <dc-type>
+        <schema>art</schema>
+        <element>description</element>
+        <qualifier>workIncluded</qualifier>
+    </dc-type>
+    <dc-type>
+        <schema>art</schema>
+        <element>relation</element>
+        <qualifier>publishedIn</qualifier>
+    </dc-type>
+    <dc-type>
+        <schema>art</schema>
+        <element>relation</element>
+        <qualifier>uri</qualifier>
+    </dc-type>
+    <dc-type>
+        <schema>art</schema>
+        <element>typeOfWork</element>
+    </dc-type>
+</dspace-dc-types>
