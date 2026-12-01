@@ -22,6 +22,9 @@ overlays/
 ## Ignore project files created by NetBeans
 nbproject/
 build/
+!/docker/build/
+/docker/build/*
+!/docker/build/image.sh
 nbbuild/
 dist/
 nbdist/

@@ -7,3 +7,18 @@ Dockerfile.*
 dspace/src/main/docker/dspace-postgres-loadsql
 dspace/src/main/docker/README.md
 dspace/src/main/docker-compose/
+
+# Local credentials, overrides and workspace scratch files
+.env*
+.aws/
+.agents/
+.codex/
+local.cfg
+dspace/config/local.cfg
+*.tmp.changes
+dspace/src/main/docker/dspace-solr/Dockerfile.*
+
+# Repository instructions and image build wrappers
+AGENTS.md
+dspace-10-migration.md
+docker/build/
