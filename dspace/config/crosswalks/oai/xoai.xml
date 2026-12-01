@@ -20,6 +20,7 @@
             <Format ref="marc"/>
             <Format ref="uketd_dc"/>
             <Format ref="rioxx"/>
+            <Format ref="uppsok"/>
             <Format ref="datacite"/>
             <!--<Format ref="junii2" />-->
             <Description>
@@ -219,6 +220,12 @@
             <XSLT>metadataFormats/datacite.xsl</XSLT>
             <Namespace>http://datacite.org/schema/kernel-4</Namespace>
             <SchemaLocation>http://schema.datacite.org/meta/kernel-4/metadata.xsd</SchemaLocation>
+        </Format>
+        <Format id="uppsok">
+            <Prefix>uppsok</Prefix>
+            <XSLT>metadataFormats/uppsok.xsl</XSLT>
+            <Namespace>http://www.openarchives.org/OAI/2.0/oai_dc/</Namespace>
+            <SchemaLocation>http://www.openarchives.org/OAI/2.0/oai_dc.xsd</SchemaLocation>
         </Format>
     </Formats>
 
