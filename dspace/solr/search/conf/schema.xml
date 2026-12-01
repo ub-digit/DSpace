@@ -158,6 +158,9 @@
 
     <fieldtype name="ignored" stored="false" indexed="false" multiValued="true" class="solr.StrField" />
 
+    <fieldType name="swedishSort" class="solr.ICUCollationField" locale="sv" strength="primary"
+               sortMissingLast="true" docValues="true"/>
+
     <fieldType name="lowerCaseSort" class="solr.TextField" sortMissingLast="true" omitNorms="true">
       <analyzer>
         <tokenizer class="solr.KeywordTokenizerFactory"/>
@@ -333,6 +336,8 @@
     <!--Dynamic field used for hit highlighting-->
     <dynamicField name="*_hl" type="text" indexed="true" stored="true" multiValued="true" omitNorms="true"/>
 
+    <field name="dc.title_sort_sv" type="swedishSort" indexed="false" stored="false"/>
+    <field name="dc.contributor.author_sort_sv" type="swedishSort" indexed="false" stored="false"/>
     <dynamicField name="*_sort" type="lowerCaseSort" indexed="true" stored="true" multiValued="false" omitNorms="true"/>
     <dynamicField name="*_min" type="text" indexed="true" stored="true" multiValued="false" omitNorms="true"/>
     <dynamicField name="*_max" type="text" indexed="true" stored="true" multiValued="false" omitNorms="true"/>
@@ -382,6 +387,8 @@
         is added to the index.  It's used either to index the same field differently,
         or to add multiple fields to the same field for easier/faster searching.  -->
 
+ <copyField source="dc.title_sort" dest="dc.title_sort_sv"/>
+ <copyField source="dc.contributor.author_sort" dest="dc.contributor.author_sort_sv"/>
  <copyField source="*" dest="search_text"/>
  <copyField source="lastModified" dest="lastModified_dt" />
  <copyField source="title" dest="itemauthoritylookup"/>

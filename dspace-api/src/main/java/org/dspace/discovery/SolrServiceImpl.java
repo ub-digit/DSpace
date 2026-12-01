@@ -905,7 +905,7 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                 order = SolrQuery.ORDER.desc;
             }
 
-            solrQuery.addSort(discoveryQuery.getSortField(), order);
+            solrQuery.addSort(collationSortField(discoveryQuery.getSortField()), order);
         }
 
         for (String property : discoveryQuery.getProperties().keySet()) {
@@ -1245,6 +1245,14 @@ public class SolrServiceImpl implements SearchService, IndexingService {
         return indexableObject.orElse(null);
     }
 
+    // Keep searchable text in the original fields used by autocomplete.
+    private String collationSortField(String field) {
+        return switch (field) {
+            case "dc.title_sort", "dc.contributor.author_sort" -> field + "_sv";
+            default -> field;
+        };
+    }
+
     public List<IndexableObject> search(Context context, String query, int offset, int max,
             String... filterquery) {
         return search(context, query, null, true, offset, max, filterquery);
@@ -1266,7 +1274,8 @@ public class SolrServiceImpl implements SearchService, IndexingService {
             solrQuery.setStart(offset);
             solrQuery.setRows(max);
             if (orderfield != null) {
-                solrQuery.addSort(orderfield, ascending ? SolrQuery.ORDER.asc : SolrQuery.ORDER.desc);
+                solrQuery.addSort(collationSortField(orderfield),
+                                  ascending ? SolrQuery.ORDER.asc : SolrQuery.ORDER.desc);
             }
             if (filterquery != null) {
                 solrQuery.addFilterQuery(filterquery);

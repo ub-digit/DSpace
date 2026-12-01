@@ -1375,6 +1375,19 @@
                 <version>${spring-security.version}</version>
             </dependency>
 
+            <!-- Embedded Solr tests load the ICU field from the analysis module. -->
+            <dependency>
+                <groupId>org.apache.solr</groupId>
+                <artifactId>solr-analysis-extras</artifactId>
+                <version>${solr.client.version}</version>
+                <exclusions>
+                    <!-- Each test module already supplies the matching Solr and Lucene classpath. -->
+                    <exclusion>
+                        <groupId>*</groupId>
+                        <artifactId>*</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
             <dependency>
                 <groupId>org.apache.solr</groupId>
                 <artifactId>solr-solrj</artifactId>

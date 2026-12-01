@@ -1812,19 +1812,21 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
                    //We expect the content type to be "application/hal+json;charset=UTF-8"
                    .andExpect(content().contentType(contentType))
 
-                   //We expect 2 elements
-                   .andExpect(jsonPath("$.page.totalElements", is(2)))
+                   //Swedish collation groups Ó with O and gives Ö its own primary weight.
+                   .andExpect(jsonPath("$.page.totalElements", is(1)))
                    //As entry browsing works as a filter, we expect to be on page 0
                    .andExpect(jsonPath("$.page.number", is(0)))
 
-                   //Verify that the index filters to the "Ögren, Name"" and "Ortiz, Nombre"
                    .andExpect(jsonPath("$._embedded.entries",
-                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Ögren, Name", 1),
-                                                BrowseEntryResourceMatcher.matchBrowseEntry("Ortiz, Nombre", 1)
-                                               )))
+                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Ortiz, Nombre", 1))))
                    //Verify that the startsWith parameter is included in the links
                    .andExpect(jsonPath("$._links.self.href", containsString("?startsWith=Ó")));
 
+        getClient().perform(get("/api/discover/browses/author/entries").param("startsWith", "Ö"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(1)))
+                   .andExpect(jsonPath("$._embedded.entries",
+                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Ögren, Name", 1))));
 
         //** WHEN **
         //An anonymous user browses the entries in the Browse by Subject endpoint
