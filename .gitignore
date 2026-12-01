@@ -22,14 +22,14 @@ overlays/
 ## Ignore project files created by NetBeans
 nbproject/
 build/
-!/docker/build/
-/docker/build/*
-!/docker/build/image.sh
 nbbuild/
 dist/
 nbdist/
 nbactions.xml
 nb-configuration.xml
+
+## Exception for docker/build
+!docker/build/
 
 ## Ignore project files created by Visual Studio Code
 .vscode/
