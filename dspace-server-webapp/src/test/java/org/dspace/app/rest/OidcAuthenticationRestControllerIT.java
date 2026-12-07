@@ -131,6 +131,59 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     }
 
     @Test
+    public void testRegistrationFromIdTokenWithoutUserInfo() throws Exception {
+        configurationService.setProperty("authentication-oidc.use-id-token", true);
+        configurationService.setProperty("authentication-oidc.user-info-endpoint", "");
+        OidcTokenResponseDTO tokens = buildOidcTokenResponse(ACCESS_TOKEN);
+        tokens.setIdToken("provider-id-token");
+        when(oidcClientMock.getAccessToken(CODE)).thenReturn(tokens);
+        when(oidcClientMock.getIdTokenClaims("provider-id-token"))
+            .thenReturn(buildUserInfo("test@email.it", "Test", "User"));
+
+        MvcResult result = getClient().perform(get("/api/authn/oidc").param("code", CODE))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(cookie().exists("Authorization-cookie"))
+            .andReturn();
+        String ePersonId = getEPersonIdFromAuthorizationCookie(result);
+        createdEperson = ePersonService.find(context, UUIDUtils.fromString(ePersonId));
+        assertThat(createdEperson.getEmail(), equalTo("test@email.it"));
+        assertThat(createdEperson.getFullName(), equalTo("Test User"));
+        verify(oidcClientMock).getAccessToken(CODE);
+        verify(oidcClientMock).getIdTokenClaims("provider-id-token");
+        verifyNoMoreInteractions(oidcClientMock);
+    }
+
+    @Test
+    public void testIdTokenLoginUrlWithoutUserInfo() {
+        configurationService.setProperty("authentication-oidc.use-id-token", true);
+        configurationService.setProperty("authentication-oidc.authorize-endpoint", "https://idp.example.org/authorize");
+        configurationService.setProperty("authentication-oidc.client-id", "test-client");
+        configurationService.setProperty("authentication-oidc.client-secret", "test-secret");
+        configurationService.setProperty("authentication-oidc.redirect-url", "https://dspace.example.org/api/authn/oidc");
+        configurationService.setProperty("authentication-oidc.token-endpoint", "https://idp.example.org/token");
+        configurationService.setProperty("authentication-oidc.id-token.issuer", "https://idp.example.org");
+        configurationService.setProperty("authentication-oidc.id-token.jwks-uri", "https://idp.example.org/keys");
+        configurationService.setProperty("authentication-oidc.user-info-endpoint", "");
+        assertThat(oidcAuthentication.loginPageURL(context, null, null), containsString("client_id=test-client"));
+    }
+
+    @Test
+    public void testFailedIdTokenValidationRejectsLogin() throws Exception {
+        configurationService.setProperty("authentication-oidc.use-id-token", true);
+        OidcTokenResponseDTO tokens = buildOidcTokenResponse(ACCESS_TOKEN);
+        tokens.setIdToken("invalid-id-token");
+        when(oidcClientMock.getAccessToken(CODE)).thenReturn(tokens);
+        when(oidcClientMock.getIdTokenClaims("invalid-id-token"))
+            .thenThrow(new OidcClientException(401, "Invalid ID token"));
+        getClient().perform(get("/api/authn/oidc").param("code", CODE))
+            .andExpect(status().isUnauthorized())
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
+        verify(oidcClientMock).getAccessToken(CODE);
+        verify(oidcClientMock).getIdTokenClaims("invalid-id-token");
+        verifyNoMoreInteractions(oidcClientMock);
+    }
+
+    @Test
     public void testEPersonCreationViaOidcLoginWithoutEmail() throws Exception {
 
         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));

@@ -10,6 +10,7 @@ package org.dspace.authenticate.oidc.impl;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,9 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
+import com.nimbusds.jose.proc.SecurityContext;
 import jakarta.annotation.PostConstruct;
 import org.apache.commons.io.IOUtils;
 import org.apache.http.HttpEntity;
@@ -48,6 +52,9 @@ public class OidcClientImpl implements OidcClient {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    private String cachedJwksUri;
+    private JWKSource<SecurityContext> signingKeys;
+
     @PostConstruct
     private void setup() {
         objectMapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -70,6 +77,29 @@ public class OidcClientImpl implements OidcClient {
 
         return executeAndParseJson(httpUriRequest, OidcTokenResponseDTO.class);
 
+    }
+
+    @Override
+    public Map<String, Object> getIdTokenClaims(String idToken) {
+        try {
+            String issuer = configurationService.getProperty("authentication-oidc.id-token.issuer");
+            String jwksUri = configurationService.getProperty("authentication-oidc.id-token.jwks-uri");
+            return OidcIdTokenValidator.validate(idToken, issuer, getClientId(), getSigningKeys(jwksUri));
+        } catch (Exception ex) {
+            throw new OidcClientException(ex);
+        }
+    }
+
+    private synchronized JWKSource<SecurityContext> getSigningKeys(String jwksUri) throws IOException {
+        URI uri = URI.create(jwksUri);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+            throw new IllegalArgumentException("The OIDC jwks-uri must be an absolute HTTPS URL");
+        }
+        if (!jwksUri.equals(cachedJwksUri)) {
+            signingKeys = JWKSourceBuilder.<SecurityContext>create(uri.toURL()).build();
+            cachedJwksUri = jwksUri;
+        }
+        return signingKeys;
     }
 
     @Override

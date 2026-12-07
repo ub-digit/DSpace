@@ -11,16 +11,14 @@ package org.dspace.authenticate;
 import static java.lang.String.format;
 import static java.net.URLEncoder.encode;
 import static org.apache.commons.lang3.BooleanUtils.toBoolean;
-import static org.apache.commons.lang3.StringUtils.isAnyBlank;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.io.UnsupportedEncodingException;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -143,17 +141,17 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
 
     private int authenticateWithOidc(Context context, String code, HttpServletRequest request) throws SQLException {
 
-        OidcTokenResponseDTO accessToken = getOidcAccessToken(code);
-        if (accessToken == null) {
+        OidcTokenResponseDTO tokens = getOidcAccessToken(code);
+        if (tokens == null) {
             LOGGER.warn("No access token retrieved by code");
             return NO_SUCH_USER;
         }
 
-        Map<String, Object> userInfo = getOidcUserInfo(accessToken.getAccessToken());
+        Map<String, Object> userInfo = getOidcUserInfo(tokens);
 
         String email = getAttributeAsString(userInfo, getEmailAttribute());
         if (StringUtils.isBlank(email)) {
-            LOGGER.warn("No email found in the user info attributes");
+            LOGGER.warn("No email found in the OIDC identity attributes");
             return NO_SUCH_USER;
         }
 
@@ -182,36 +180,25 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
     @Override
     public String loginPageURL(Context context, HttpServletRequest request, HttpServletResponse response) {
 
+        List<String> required = new ArrayList<>(List.of("authorize-endpoint", "client-id", "redirect-url",
+            "client-secret", "token-endpoint"));
+        required.addAll(useIdToken() ? List.of("id-token.issuer", "id-token.jwks-uri") : List.of("user-info-endpoint"));
+        for (String property : required) {
+            if (isBlank(configurationService.getProperty("authentication-oidc." + property))) {
+                LOGGER.error("Missing required OIDC setting authentication-oidc.{}", property);
+                return "";
+            }
+        }
+
         String authorizeUrl = configurationService.getProperty("authentication-oidc.authorize-endpoint");
         String clientId = configurationService.getProperty("authentication-oidc.client-id");
-        String clientSecret = configurationService.getProperty("authentication-oidc.client-secret");
         String redirectUri = configurationService.getProperty("authentication-oidc.redirect-url");
-        String tokenUrl = configurationService.getProperty("authentication-oidc.token-endpoint");
-        String userInfoUrl = configurationService.getProperty("authentication-oidc.user-info-endpoint");
         String[] defaultScopes =
             new String[] {
                 "openid", "email", "profile"
             };
         String scopes = String.join(" ", configurationService.getArrayProperty("authentication-oidc.scopes",
             defaultScopes));
-
-        if (isAnyBlank(authorizeUrl, clientId, redirectUri, clientSecret, tokenUrl, userInfoUrl)) {
-            LOGGER.error("Missing mandatory configuration properties for OidcAuthenticationBean");
-
-            // prepare a Map of the properties which can not have sane defaults, but are still required
-            final Map<String, String> map = Map.of("authorizeUrl", authorizeUrl, "clientId", clientId, "redirectUri",
-                redirectUri, "clientSecret", clientSecret, "tokenUrl", tokenUrl, "userInfoUrl", userInfoUrl);
-            final Iterator<Entry<String, String>> iterator = map.entrySet().iterator();
-
-            while (iterator.hasNext()) {
-                final Entry<String, String> entry = iterator.next();
-
-                if (isBlank(entry.getValue())) {
-                    LOGGER.error(" * {} is missing", entry::getKey);
-                }
-            }
-            return "";
-        }
 
         try {
             return format(LOGIN_PAGE_URL_FORMAT, authorizeUrl, clientId, scopes, encode(redirectUri, "UTF-8"));
@@ -273,11 +260,19 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
         }
     }
 
-    private Map<String, Object> getOidcUserInfo(String accessToken) {
+    private boolean useIdToken() {
+        return configurationService.getBooleanProperty("authentication-oidc.use-id-token", false);
+    }
+
+    private Map<String, Object> getOidcUserInfo(OidcTokenResponseDTO tokens) {
         try {
-            return oidcClient.getUserInfo(accessToken);
+            if (useIdToken()) {
+                Map<String, Object> claims = oidcClient.getIdTokenClaims(tokens.getIdToken());
+                return claims.get(getEmailAttribute()) instanceof String ? claims : Map.of();
+            }
+            return oidcClient.getUserInfo(tokens.getAccessToken());
         } catch (Exception ex) {
-            LOGGER.error("An error occurs retrieving the OIDC user info", ex);
+            LOGGER.warn("Unable to retrieve OIDC identity attributes");
             return Map.of();
         }
     }

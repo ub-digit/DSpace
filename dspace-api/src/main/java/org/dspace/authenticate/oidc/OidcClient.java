@@ -30,6 +30,15 @@ public interface OidcClient {
     OidcTokenResponseDTO getAccessToken(String code) throws OidcClientException;
 
     /**
+     * Validate the ID token returned by the code exchange and read its identity claims.
+     * @param idToken the ID token
+     * @return the verified claims
+     */
+    default Map<String, Object> getIdTokenClaims(String idToken) {
+        throw new UnsupportedOperationException("This OIDC client does not support ID tokens");
+    }
+
+    /**
      * Retrieve the info related to the user associated with the given accessToken
      * from the user info endpoint.
      *
