@@ -264,3 +264,15 @@ All 15 focused checks passed. Three validator tests exercised signed JWTs, signi
 Two earlier checks informed the final run. The first exposed an incompatibility between the Nimbus verifier constructor and a Java immutable audience set. The corrected validator checks the client audience directly. A partial Maven reactor then omitted the DSpace assembly module from the test configuration ZIP, so the REST test environment could not initialize. The full-reactor command above included the required configuration.
 
 The API, REST webapp, WAR and executable JAR built successfully. The installer contained the updated OIDC configuration, verified byte-for-byte against the working tree. The final assembly license check failed on the existing `dspace/src/main/docker/dspace-solr/docker-entrypoint.sh` header from the Solr changes. `git diff --check HEAD` passed. Staging with the deployment's identity provider and Angular UI remains pending.
+
+**2026-12-08 callback failure.** At `gupea-deploy` commit `475e609`, `docker/dspace.template.env` sets the AD FS UserInfo endpoint and describes it as unused. It omits the ID-token mode switch, issuer and signing-key URL. With this template and backend commit `cf491fb3de`, DSpace selects UserInfo. The reported `BadCredentialsException` is the shared REST login failure. The available trace does not identify which step failed on the running instance.
+
+For GUPEA, supply `OIDC_ISSUER` and `OIDC_JWKS_URI` in the deployment environment from the provider's OpenID metadata (`issuer` and `jwks_uri` respectively). Add these entries to `docker/dspace.template.env`.
+
+```sh
+authentication__D__oidc__P__use__D__id__D__token="true"
+authentication__D__oidc__P__id__D__token__P__issuer="${OIDC_ISSUER}"
+authentication__D__oidc__P__id__D__token__P__jwks__D__uri="${OIDC_JWKS_URI}"
+```
+
+In a disposable directory with synthetic variables, `bash "$deploy/docker/generate_service_env.sh" dspace` (where `deploy` is the absolute path to the deployment checkout) reproduced the missing settings from the checked-in template. Repeating the command with the three entries above rendered the expected DSpace keys and values. Staging still needs the provider metadata, regenerated `dspace.service.env`, a recreated backend container and the existing/new account login checks. If login still fails, collect the redacted OIDC message immediately before `failed_login` for the same callback.
