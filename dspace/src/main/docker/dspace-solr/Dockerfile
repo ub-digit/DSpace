@@ -24,13 +24,13 @@ ENV SOLR_OPTS="-Dsolr.config.lib.enabled=true"
 USER root
 
 # Copy configurations from the external 'solrconfigs' build context
-COPY --from=solrconfigs authority $CONFIGSET_PATH/authority
-COPY --from=solrconfigs oai $CONFIGSET_PATH/oai
-COPY --from=solrconfigs search $CONFIGSET_PATH/search
-COPY --from=solrconfigs statistics $CONFIGSET_PATH/statistics
-COPY --from=solrconfigs qaevent $CONFIGSET_PATH/qaevent
-COPY --from=solrconfigs suggestion $CONFIGSET_PATH/suggestion
-COPY --from=solrconfigs suggestion $CONFIGSET_PATH/audit
+COPY --from=solrconfigs authority/conf $CONFIGSET_PATH/authority/conf
+COPY --from=solrconfigs oai/conf $CONFIGSET_PATH/oai/conf
+COPY --from=solrconfigs search/conf $CONFIGSET_PATH/search/conf
+COPY --from=solrconfigs statistics/conf $CONFIGSET_PATH/statistics/conf
+COPY --from=solrconfigs qaevent/conf $CONFIGSET_PATH/qaevent/conf
+COPY --from=solrconfigs suggestion/conf $CONFIGSET_PATH/suggestion/conf
+COPY --from=solrconfigs audit/conf $CONFIGSET_PATH/audit/conf
 
 COPY docker-entrypoint.sh /usr/local/bin/gub-docker-entrypoint.sh
 ENTRYPOINT ["gub-docker-entrypoint.sh"]
