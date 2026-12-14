@@ -6,8 +6,8 @@
 # http://www.dspace.org/license/
 #
 
-# To build use root as context for (easier) access to solr cfgs
-# docker build --build-arg SOLR_VERSION=9.8 -f ./dspace/src/main/docker/dspace-solr/Dockerfile .
+# From the repository root:
+# docker buildx build --build-context solrconfigs=./dspace/solr ./dspace/src/main/docker/dspace-solr
 # This will be published as dspace/dspace-solr:$DSPACE_VERSION
 
 ARG SOLR_VERSION=9.8
