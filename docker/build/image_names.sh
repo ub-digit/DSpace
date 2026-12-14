@@ -1,6 +1,6 @@
 if test "$1" = ""
 then
-  source ./.env
+  source "$(dirname -- "${BASH_SOURCE[0]}")/.env"
 else
   GUB_DSPACE_VERSION=$1
 fi

@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-source ./image_names.sh
-source ./build.sh
-source ./push.sh
+./build.sh "$@"
+./push.sh "$@"

@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-source ./push_dev.sh
-source ./push_prod.sh
+./push_dev.sh "$@"
+./push_prod.sh "$@"
