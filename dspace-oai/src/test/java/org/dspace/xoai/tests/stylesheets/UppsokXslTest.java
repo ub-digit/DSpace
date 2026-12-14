@@ -34,7 +34,13 @@ public class UppsokXslTest extends AbstractXSLTest {
               </element>
             </metadata>
             """;
-        String result = apply("uppsok.xsl").to(new ByteArrayInputStream(metadata.getBytes(StandardCharsets.UTF_8)));
+        byte[] input = metadata.getBytes(StandardCharsets.UTF_8);
+        String publicResult = apply("uppsok.xsl").to(new ByteArrayInputStream(input));
+        assertThat(publicResult, xml()
+            .withNamespace("dc", "http://purl.org/dc/elements/1.1/")
+            .withXPath("/*[count(dc:uppsok) = 0 and count(dc:publisher) = 1]"));
+
+        String result = apply("uppsok-adapter.xsl").to(new ByteArrayInputStream(input));
 
         assertThat(result, xml()
             .withNamespace("oai_dc", "http://www.openarchives.org/OAI/2.0/oai_dc/")

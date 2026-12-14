@@ -15,10 +15,7 @@
             xmlns:dc="http://purl.org/dc/elements/1.1/"
             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
             xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/oai_dc/ http://www.openarchives.org/OAI/2.0/oai_dc.xsd">
-            <!-- dc.setspec.uppsok -->
-            <xsl:for-each select="doc:metadata/doc:element[@name='dc']/doc:element[@name='setspec']/doc:element[@name='uppsok']/doc:element/doc:field[@name='value']">
-                <dc:uppsok><xsl:value-of select="." /></dc:uppsok>
-            </xsl:for-each>
+            <xsl:call-template name="adapter-set-markers"/>
             <!-- dc.title -->
             <xsl:for-each select="doc:metadata/doc:element[@name='dc']/doc:element[@name='title']/doc:element/doc:field[@name='value']">
                 <dc:title><xsl:value-of select="." /></dc:title>
@@ -65,4 +62,5 @@
             </xsl:for-each>
         </oai_dc:dc>
     </xsl:template>
+    <xsl:template name="adapter-set-markers"/>
 </xsl:stylesheet>

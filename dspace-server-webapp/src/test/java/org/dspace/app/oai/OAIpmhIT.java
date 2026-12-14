@@ -117,6 +117,15 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
     }
 
     @Test
+    public void uppsokIsRegisteredInPublicAndAdapterContexts() throws Exception {
+        for (String endpoint : new String[] {DEFAULT_CONTEXT, ROOT_PATH + "uppsok-adapter"}) {
+            getClient().perform(get(endpoint).param("verb", "ListMetadataFormats"))
+                       .andExpect(status().isOk())
+                       .andExpect(xpath("//*[local-name()='metadataPrefix' and text()='uppsok']").exists());
+        }
+    }
+
+    @Test
     public void requestForUnknownContextShouldGiveListOfContextsWithBadRequestError() throws Exception {
         // Attempt to call an nonexistent OAI-PMH context
         getClient().perform(get(ROOT_PATH + "/nonexistentContext"))

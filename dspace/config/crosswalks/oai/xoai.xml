@@ -28,6 +28,13 @@
             </Description>
         </Context>
 
+        <Context baseurl="uppsok-adapter" name="GUPEA Uppsök adapter input">
+            <Filter ref="defaultFilter"/>
+            <Format ref="oaidc"/>
+            <Format ref="uppsokAdapter"/>
+            <Description>Internal input for the GUPEA Uppsök adapter.</Description>
+        </Context>
+
         <!--
             Driver Guidelines:
 
@@ -224,6 +231,12 @@
         <Format id="uppsok">
             <Prefix>uppsok</Prefix>
             <XSLT>metadataFormats/uppsok.xsl</XSLT>
+            <Namespace>http://www.openarchives.org/OAI/2.0/oai_dc/</Namespace>
+            <SchemaLocation>http://www.openarchives.org/OAI/2.0/oai_dc.xsd</SchemaLocation>
+        </Format>
+        <Format id="uppsokAdapter">
+            <Prefix>uppsok</Prefix>
+            <XSLT>metadataFormats/uppsok-adapter.xsl</XSLT>
             <Namespace>http://www.openarchives.org/OAI/2.0/oai_dc/</Namespace>
             <SchemaLocation>http://www.openarchives.org/OAI/2.0/oai_dc.xsd</SchemaLocation>
         </Format>
