@@ -20,12 +20,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import com.nimbusds.jose.KeySourceException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.authenticate.oidc.OidcClient;
+import org.dspace.authenticate.oidc.OidcClientException;
 import org.dspace.authenticate.oidc.model.OidcTokenResponseDTO;
 import org.dspace.core.Context;
 import org.dspace.eperson.EPerson;
@@ -143,12 +146,14 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
 
         OidcTokenResponseDTO tokens = getOidcAccessToken(code);
         if (tokens == null) {
-            LOGGER.warn("No access token retrieved by code");
             return NO_SUCH_USER;
         }
 
         Map<String, Object> userInfo = getOidcUserInfo(tokens);
 
+        if (userInfo == null) {
+            return NO_SUCH_USER;
+        }
         String email = getAttributeAsString(userInfo, getEmailAttribute());
         if (StringUtils.isBlank(email)) {
             LOGGER.warn("No email found in the OIDC identity attributes");
@@ -255,7 +260,7 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
         try {
             return oidcClient.getAccessToken(code);
         } catch (Exception ex) {
-            LOGGER.error("An error occurs retrieving the OIDC access_token", ex);
+            logCallbackFailure("token exchange", ex);
             return null;
         }
     }
@@ -265,15 +270,29 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
     }
 
     private Map<String, Object> getOidcUserInfo(OidcTokenResponseDTO tokens) {
+        boolean idToken = useIdToken();
         try {
-            if (useIdToken()) {
+            if (idToken) {
                 Map<String, Object> claims = oidcClient.getIdTokenClaims(tokens.getIdToken());
                 return claims.get(getEmailAttribute()) instanceof String ? claims : Map.of();
             }
             return oidcClient.getUserInfo(tokens.getAccessToken());
         } catch (Exception ex) {
-            LOGGER.warn("Unable to retrieve OIDC identity attributes");
-            return Map.of();
+            String stage = idToken ? "ID-token validation" : "UserInfo retrieval";
+            if (idToken && ExceptionUtils.indexOfType(ex, KeySourceException.class) >= 0) {
+                stage = "signing-key retrieval";
+            }
+            logCallbackFailure(stage, ex);
+            return null;
+        }
+    }
+
+    private void logCallbackFailure(String stage, Exception ex) {
+        if (ex instanceof OidcClientException clientError && clientError.getStatus() > 0) {
+            LOGGER.warn("OIDC {} failed with HTTP status {}", stage, clientError.getStatus());
+        } else {
+            Throwable cause = ExceptionUtils.getRootCause(ex);
+            LOGGER.warn("OIDC {} failed ({})", stage, (cause == null ? ex : cause).getClass().getSimpleName());
         }
     }
 
