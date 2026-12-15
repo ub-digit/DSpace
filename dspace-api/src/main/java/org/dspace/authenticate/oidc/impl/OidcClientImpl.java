@@ -11,6 +11,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,17 +22,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.Resource;
 import jakarta.annotation.PostConstruct;
 import org.apache.commons.io.IOUtils;
 import org.apache.http.HttpEntity;
+import org.apache.http.HttpRequest;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
+import org.apache.http.ProtocolException;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.client.methods.RequestBuilder;
 import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.DefaultRedirectStrategy;
 import org.apache.http.message.BasicNameValuePair;
+import org.apache.http.protocol.HttpContext;
 import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.authenticate.oidc.OidcClient;
 import org.dspace.authenticate.oidc.OidcClientException;
@@ -96,10 +103,41 @@ public class OidcClientImpl implements OidcClient {
             throw new IllegalArgumentException("The OIDC jwks-uri must be an absolute HTTPS URL");
         }
         if (!jwksUri.equals(cachedJwksUri)) {
-            signingKeys = JWKSourceBuilder.<SecurityContext>create(uri.toURL()).build();
+            signingKeys = JWKSourceBuilder.<SecurityContext>create(uri.toURL(), this::retrieveSigningKeys).build();
             cachedJwksUri = jwksUri;
         }
         return signingKeys;
+    }
+
+    private Resource retrieveSigningKeys(URL url) throws IOException {
+        RequestConfig config = RequestConfig.custom()
+            .setConnectTimeout(JWKSourceBuilder.DEFAULT_HTTP_CONNECT_TIMEOUT)
+            .setSocketTimeout(JWKSourceBuilder.DEFAULT_HTTP_READ_TIMEOUT)
+            .build();
+        // Match the HTTPS-only key source across redirects, including a change of host.
+        DefaultRedirectStrategy redirects = new DefaultRedirectStrategy() {
+            @Override
+            public URI getLocationURI(HttpRequest request, HttpResponse response, HttpContext context)
+                throws ProtocolException {
+                URI location = super.getLocationURI(request, response, context);
+                if (!"https".equalsIgnoreCase(location.getScheme())) {
+                    throw new ProtocolException("OIDC signing keys require HTTPS");
+                }
+                return location;
+            }
+        };
+        try (CloseableHttpClient client = DSpaceHttpClientFactory.getInstance().build(
+                 builder -> builder.setDefaultRequestConfig(config).setRedirectStrategy(redirects));
+             CloseableHttpResponse response = client.execute(RequestBuilder.get(url.toString()).build())) {
+            if (isNotSuccessfull(response) || response.getEntity() == null) {
+                throw new IOException("Unable to retrieve OIDC signing keys");
+            }
+            byte[] body = response.getEntity().getContent().readNBytes(JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT + 1);
+            if (body.length > JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT) {
+                throw new IOException("OIDC signing keys exceed the response size limit");
+            }
+            return new Resource(new String(body, UTF_8), "application/json");
+        }
     }
 
     @Override

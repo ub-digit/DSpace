@@ -8,11 +8,16 @@
 package org.dspace.authenticate.oidc.impl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -25,8 +30,17 @@ import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+import org.dspace.app.client.DSpaceHttpClientFactory;
+import org.dspace.app.client.DSpaceProxyRoutePlanner;
+import org.dspace.authenticate.oidc.OidcClientException;
+import org.dspace.services.ConfigurationService;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.mockito.MockedStatic;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** Tests OIDC ID-token signature and claims validation. */
 public class OidcIdTokenValidatorTest {
@@ -57,6 +71,32 @@ public class OidcIdTokenValidatorTest {
     public void readsSignedClaims() throws Exception {
         assertEquals("reader@example.org",
             OidcIdTokenValidator.validate(sign(claims(), key), ISSUER, CLIENT, keys).get("email"));
+    }
+
+    @Test
+    public void requestsSigningKeysThroughTheConfiguredProxy() throws Exception {
+        try (MockWebServer proxy = new MockWebServer();
+             MockedStatic<DSpaceHttpClientFactory> factoryLookup = mockStatic(DSpaceHttpClientFactory.class)) {
+            proxy.enqueue(new MockResponse().setResponseCode(403));
+            proxy.start();
+            ConfigurationService config = mock(ConfigurationService.class);
+            when(config.getProperty("authentication-oidc.id-token.issuer")).thenReturn(ISSUER);
+            when(config.getProperty("authentication-oidc.client-id")).thenReturn(CLIENT);
+            when(config.getProperty("authentication-oidc.id-token.jwks-uri")).thenReturn("https://127.0.0.1:1/keys");
+            when(config.getProperty("http.proxy.host")).thenReturn(proxy.getHostName());
+            when(config.getProperty("http.proxy.port")).thenReturn(Integer.toString(proxy.getPort()));
+            DSpaceHttpClientFactory factory = new DSpaceHttpClientFactory();
+            factory.setProxyRoutePlanner(new DSpaceProxyRoutePlanner(config));
+            factoryLookup.when(DSpaceHttpClientFactory::getInstance).thenReturn(factory);
+
+            OidcClientImpl client = new OidcClientImpl();
+            ReflectionTestUtils.setField(client, "configurationService", config);
+            String token = sign(claims(), key);
+            assertThrows(OidcClientException.class, () -> client.getIdTokenClaims(token));
+            RecordedRequest request = proxy.takeRequest(2, TimeUnit.SECONDS);
+            assertNotNull(request);
+            assertEquals("CONNECT 127.0.0.1:1 HTTP/1.1", request.getRequestLine());
+        }
     }
 
     @Test
