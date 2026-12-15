@@ -620,6 +620,17 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
 
         context.restoreAuthSystemState();
 
+        getClient().perform(get("/api/discover/browses/author/items")
+                            .param("filterValue", "Smith, Donald").param("startsWith", "Z"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(1)))
+                   .andExpect(jsonPath("$._embedded.items[0].uuid", is(publicItem1.getID().toString())));
+
+        getClient().perform(get("/api/discover/browses/author/items")
+                            .param("filterValue", "Smith, Donald").param("startsWith", "Q"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(0)));
+
         //** WHEN **
         //An anonymous user browses the items that correspond with the ExtraEntry subject query
         getClient().perform(get("/api/discover/browses/subject/items")

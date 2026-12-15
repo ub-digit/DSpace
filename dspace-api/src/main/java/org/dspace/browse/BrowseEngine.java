@@ -365,12 +365,12 @@ public class BrowseEngine {
 
     private void addStartsWithParams(BrowserScope bs) throws BrowseException {
         if (StringUtils.isNotBlank(scope.getStartsWith())) {
-            boolean isDateBrowse = bs.getSortOption().getType().equals("date");
+            String sortType = bs.getSortOption().getType();
+            boolean isDateBrowse = "date".equals(sortType);
             if (!isDateBrowse) {
-                if (scope.getBrowseIndex() != null
-                        && OrderFormat.TITLE.equals(scope.getBrowseIndex().getDataType())) {
+                if (OrderFormat.TITLE.equals(sortType)) {
                     // For browsing by title, apply the same normalization applied to indexed titles
-                    dao.setStartsWith(normalizeJumpToValue(scope.getStartsWith()));
+                    dao.setStartsWith(OrderFormat.makeSortString(bs.getStartsWith(), null, sortType));
                 } else {
                     dao.setStartsWith(StringUtils.lowerCase(scope.getStartsWith()));
                 }
